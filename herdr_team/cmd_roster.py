@@ -481,6 +481,8 @@ def build_layout_request(team: str, leaves: List[Dict[str, Any]], team_dir: str,
                 "HERDR_TEAM": team, "HERDR_TEAM_ROLE": leaf["role"], "HERDR_TEAM_MEMBER": leaf["name"], "HERDR_TEAM_DIR": team_dir,
             }
             out: Dict[str, Any] = {"type": "pane", "label": _roster.label_for(team, leaf["role"]), "env": env}
+            if leaf.get("claude_config_dir"):
+                env["CLAUDE_CONFIG_DIR"] = leaf["claude_config_dir"]
             if leaf.get("cwd"):
                 out["cwd"] = leaf["cwd"]
             return out
@@ -746,6 +748,11 @@ def _run_create(args: argparse.Namespace) -> int:
         from herdr_team import templates as _templates
 
         template = _templates.load(args.template, layout.config_dir)
+        if template.claude_accounts:
+            if not args.new or args.spawn or args.member or args.from_workspace:
+                raise UsageError("Claude Accounts needs --new with template roles only")
+            if not args.permissions and "permissions" not in template.settings:
+                args.permissions = "native"
         template_notes = _templates.fill_create_args(args, template)
         if template.source == "user":
             template_notes.append("template {} is one of yours: {}".format(template.name, template.path))
@@ -852,6 +859,11 @@ def _run_create(args: argparse.Namespace) -> int:
             _harnesses.check_model(kind, launch_model, launch_effort, where, env, unlisted=args.unlisted)
             spawn.append({"role": role, "kind": kind, "cwd": cwd, "name": name, "model": override[0], "effort": override[1],
                           "launch_model": launch_model, "launch_effort": launch_effort, "profile": profile})
+        if template and template.claude_accounts:
+            for leaf in spawn:
+                if leaf["kind"] == "claude":
+                    account = template.claude_accounts[leaf["role"]]
+                    leaf["claude_config_dir"] = _templates.claude_directory(account, env)
         if not spawn:
             raise UsageError("--new needs at least one --spawn")
     if args.new and model_members:

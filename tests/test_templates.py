@@ -191,3 +191,41 @@ class BuiltinTemplates(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClaudeAccounts(unittest.TestCase):
+    def test_create_and_restore_use_local_directories(self):
+        with TempState(write_team=False) as ts:
+            template = T.load("feature-team", ts.config_dir)
+            template.claude_accounts = {"lead": "work"}
+            directory = T.user_dir(ts.config_dir) / "custom"
+            T.write(directory, template, False)
+            config = ts.home / ".claude-work"
+            config.mkdir()
+            api = spawning_api(["claude", "codex", "opencode"])
+            code, _, err = json_out(run_cli(["--json", "create", "launch", "--template", "custom", "--new",
+                                             "--workspace", "w9"], env_no_daemon(ts), api))
+            self.assertEqual(code, 0, err)
+            root = next(p["root"] for m, p in api.calls if m == "layout.apply")
+            self.assertEqual(root["first"]["first"]["env"]["CLAUDE_CONFIG_DIR"], str(config))
+            self.assertNotIn("CLAUDE_CONFIG_DIR", root["second"]["env"])
+            saved = store.read_json(ts.session.team("launch").team_json)
+            self.assertEqual(saved["config"]["claude_accounts"], {"lead": "work"})
+            from herdr_team import roster, cmd_restore
+            from unittest.mock import patch
+            with patch("herdr_team.cmd_restore.shutil.which", return_value="/bin/true"):
+                team = roster.load_team(ts.session.team("launch"))
+                team.find("launch-lead").cwd = str(ts.home)
+                plan = cmd_restore.plan_restore(team, [], [], env_no_daemon(ts))
+            self.assertEqual(next(i for i in plan if i["role"] == "lead")["claude_config_dir"], str(config))
+
+    def test_invalid_accounts(self):
+        with TempState(write_team=False) as ts:
+            directory = T.user_dir(ts.config_dir) / "custom"
+            T.write(directory, T.load("feature-team", ts.config_dir), False)
+            file = directory / "team.md"
+            prefix = file.read_text() + "\n## Claude Accounts\n"
+            for entry in ("- lead: ../other", "- lead: a\n- lead: b", "- editor: work", ""):
+                file.write_text(prefix + entry)
+                with self.assertRaises(T.UsageError):
+                    T.load("custom", ts.config_dir)

@@ -141,6 +141,10 @@ def plan_restore(team: roster.Team, agents: List[Dict[str, Any]], panes: List[Di
                     item.update(missing_launch_flags=missing_flags, pane_id=live["pane_id"],
                                 control=_relaunch_control(member, model, effort, policy,
                                                           (live_argv or {}).get(member.name), mcp))
+                elif member.kind == "claude" and member.role in team.config.get("claude_accounts", {}):
+                    # An existing shell may still point at a different account.
+                    from herdr_team.templates import claude_directory
+                    item["claude_config_dir"] = claude_directory(team.config["claude_accounts"][member.role], env)
                 elif member.name in reusable:
                     item["reuse_pane"] = dict(reusable[member.name])
             except HerdrTeamError as err:
