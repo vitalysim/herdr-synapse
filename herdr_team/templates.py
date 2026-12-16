@@ -67,10 +67,12 @@ class Template:
     vocabulary: Dict[str, str] = field(default_factory=dict)
     source: str = "builtin"
     path: Optional[Path] = None
+    claude_accounts: Dict[str, str] = field(default_factory=dict)
 
     def to_json(self) -> Dict[str, Any]:
         return {
             "name": self.name, "title": self.title, "description": self.description, "source": self.source,
+            **({"claude_accounts": self.claude_accounts} if self.claude_accounts else {}),
             "charter": self.charter, "rules": self.rules, "settings": dict(self.settings),
             "roles": [{"role": r.name, "kind": r.kind, "profile": r.profile, "about": r.about, "mission": r.mission} for r in self.roles],
             "vocabulary": dict(self.vocabulary), "path": os.fspath(self.path) if self.path else None,
@@ -137,6 +139,21 @@ def _bullets(body: str) -> List[Tuple[str, str]]:
     return out
 
 
+ACCOUNT_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+
+
+def claude_directory(account: str, env: Dict[str, str]) -> str:
+    """Resolve a portable label locally, including when reading persisted team state."""
+    if not isinstance(account, str) or not ACCOUNT_RE.fullmatch(account):
+        raise UsageError("Invalid Claude account label")
+    if any(env.get(key) for key in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN")):
+        raise UsageError("Inherited credentials may override Claude Accounts")
+    directory = _paths.home_dir(env) / (".claude" if account == "default" else ".claude-" + account)
+    if not directory.is_dir():
+        raise UsageError("Missing Claude configuration directory for account " + account)
+    return os.fspath(directory)
+
+
 def parse(name: str, directory: Path, source: str) -> Template:
     team_md = directory / "team.md"
     try:
@@ -162,6 +179,21 @@ def parse(name: str, directory: Path, source: str) -> Template:
         template.roles.append(role)
     for label, meaning in _bullets(sections.get("vocabulary", "")):
         template.vocabulary[label] = meaning
+    if "claude accounts" in sections:
+        roles = [r.name for r in template.roles if r.kind == "claude"]
+        if not roles or len(set(r.name for r in template.roles)) != len(template.roles):
+            raise UsageError("Claude Accounts requires distinct roles and at least one Claude member")
+        for row in sections["claude accounts"].splitlines():
+            if not row.strip():
+                continue
+            match = _BULLET_RE.fullmatch(row)
+            role, account = (v.strip().lower() for v in match.groups()) if match else ("", "")
+            if role not in roles or role in template.claude_accounts or not ACCOUNT_RE.fullmatch(account):
+                raise UsageError("Invalid or duplicate Claude Accounts entry: " + row)
+            template.claude_accounts[role] = account
+        missing = set(roles) - template.claude_accounts.keys()
+        if missing:
+            raise UsageError("Missing Claude Accounts entries: " + ", ".join(sorted(missing)))
     _check(template)
     return template
 
@@ -288,6 +320,8 @@ def apply_settings(team: Any, template: Template) -> Dict[str, Any]:
         config_updates["work"] = work_cfg
     if template.vocabulary:
         config_updates["vocabulary"] = dict(template.vocabulary)
+    if template.claude_accounts:
+        config_updates["claude_accounts"] = dict(template.claude_accounts)
     config_updates["template"] = template.name
     if not config_updates:
         return applied
@@ -324,6 +358,8 @@ def render(template: Template) -> Dict[str, str]:
         lines += ["## Settings", ""] + ["- {}: {}".format(k, v) for k, v in template.settings.items()] + [""]
     lines += ["## Roles", ""] + ["- {}: {}{}{}".format(r.name, r.kind, "/" + r.profile if r.profile else "", " — " + r.about if r.about else "")
                                  for r in template.roles] + [""]
+    if template.claude_accounts:
+        lines += ["## Claude Accounts", ""] + ["- {}: {}".format(k, v) for k, v in template.claude_accounts.items()] + [""]
     if template.vocabulary:
         lines += ["## Vocabulary", ""] + ["- {}: {}".format(k, v) for k, v in template.vocabulary.items()] + [""]
     files = {"team.md": "\n".join(lines).rstrip() + "\n"}

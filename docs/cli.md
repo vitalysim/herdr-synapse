@@ -1956,6 +1956,28 @@ Explicit leadership overrides the template. A managerless template remains
 readable/savable but needs `--leader` for a fresh team. Existing-team reuse does
 not implicitly reselect a manager from template settings.
 
+### Claude account directories in templates
+
+For fresh teams created with `create NAME --template TEMPLATE --new`, optionally
+add a section to the template's team.md. Map every Claude role exactly once.
+
+```markdown
+## Claude Accounts
+
+- lead: default
+- reviewer: work
+```
+
+Here both roles use Claude. The label `default` selects `~/.claude` and
+`work` selects `~/.claude-work`. Use lowercase letters, digits, hyphens and
+underscores, beginning with a letter or digit (64 characters maximum).
+Prepare and sign in to each directory first. Each new pane receives its own
+CLAUDE_CONFIG_DIR. Labels are stored with the team for new panes on restore.
+The mapping selects configuration directories, not verified identities.
+Only combine accounts allowed to share the project and board. Check shell
+startup files for credential overrides. These templates default to native
+permissions and cannot be combined with explicit spawn or live member lists.
+
 ## 9j. Mission control
 
 `mission [--ascii] [--width N]` and the `mission` popup (`ui mission`, action

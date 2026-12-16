@@ -48,6 +48,8 @@ def _show(args: argparse.Namespace) -> int:
         lines.append("")
         for role in template.roles:
             lines.append("role {} ({}{}): {}".format(role.name, role.kind, "/" + role.profile if role.profile else "", role.mission or role.about or "-"))
+        if template.claude_accounts:
+            lines.append("Claude accounts: " + ", ".join(k+"="+v for k,v in template.claude_accounts.items()))
         if template.settings:
             lines.append("settings: " + ", ".join("{}={}".format(k, v) for k, v in template.settings.items()))
         if template.vocabulary:
@@ -96,6 +98,13 @@ def _save(args: argparse.Namespace) -> int:
     template.vocabulary = _facts.vocabulary(doc)
     if not template.roles:
         raise UsageError("team {} has no member with a role to save".format(team_name))
+    accounts = config.get("claude_accounts")
+    if isinstance(accounts, dict) and accounts:
+        for role in template.roles:
+            if role.kind == "claude":
+                if role.name not in accounts:
+                    raise UsageError("Missing Claude account for " + role.name)
+                template.claude_accounts[role.name] = accounts[role.name]
     T._check(template)
     written = T.write(T.user_dir(layout.config_dir) / name, template, overwrite=bool(args.force))
     audit(layout, team_name, "template_saved", author, {"template": name, "roles": [r.name for r in template.roles]})
