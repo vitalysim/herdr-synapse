@@ -463,6 +463,12 @@ def _loop(stdscr: Any, model: PickerModel, api: Any, layout: Optional[Layout], e
                 elif len(key) == 1 and key.isprintable():
                     pending_path += key
                 continue
+            if key == "T" and model.stage == "select" and not model.pending_action and layout:
+                from herdr_team.template_popup import choose
+                spec = choose(stdscr, layout.config_dir, model.focused_workspace)
+                if spec:
+                    return spec
+                continue
             intent = tui_model.picker_apply_key(model, key)
             if intent is None:
                 continue
@@ -981,6 +987,14 @@ def execute_create(spec: Dict[str, Any], env: Dict[str, str]) -> int:
         return execute_add(spec, env)
     from herdr_team.console import run_cli
 
+    if spec.get("template"):
+        from herdr_team.template_popup import command
+        rc, out, err = run_cli(command(spec), env, timeout=900)
+        if err:
+            sys.stderr.write(json.dumps(err, ensure_ascii=False) + "\n")
+            return rc or EXIT_REFUSED
+        sys.stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
+        return rc
     if len([m for m in spec.get("members") or [] if m.get("leader")]) != 1:
         sys.stderr.write(json.dumps({"code": "leader_required", "message": "choose exactly one leader before creating the team"}) + "\n")
         return EXIT_REFUSED

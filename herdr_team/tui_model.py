@@ -4441,7 +4441,7 @@ def _tree_lines(model: PickerModel, width: int, height: int) -> List[str]:
     if model.scope_workspace:
         scope = "  unassigned: {}".format(model.scope_workspace)
     picked = len(selected_rows(model))
-    keys = "Enter acts | Space picks | s restore team | g go to pane | o watch | d whiteboard | b board | c connect | v map | f folder | x dissolve | w scope | a all | n new agent | r refresh | Esc quit"
+    keys = "Enter acts | Space picks | s restore team | g go to pane | o watch | d whiteboard | b board | c connect | v map | f folder | x dissolve | w scope | a all | n new agent | r refresh | Esc quit | T templates"
     head = "{} team{} · {} agent{}{}".format(teams, "" if teams == 1 else "s", agents, "" if agents == 1 else "s", scope)
     if model.watch_layer is not None:
         head += " · whiteboard {}".format("on" if model.watch_layer else "off")

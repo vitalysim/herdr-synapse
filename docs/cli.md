@@ -1938,6 +1938,20 @@ canvas look --around E-12`, and names the source team for an inherited mark.
 
 ## 9i. Templates
 
+### Launch from the Teams picker
+
+On the main Teams screen, press **T**. Use the arrow keys to select a
+built-in or user template and press Enter. Enter a new team name and an
+existing project directory (absolute or starting with ~). Review the roles
+and leader, then press **y** to launch in the current workspace. Esc goes
+back one step. No panes are created until confirmation.
+
+The picker requires a manager role in the template settings and uses native
+permissions even if the template specifies another mode. Use the CLI for
+explicit leader or permission overrides.
+
+### Template commands and format
+
 `template list`, `template show NAME`, `template save NAME [--title T]
 [--description T] [--force]` (operator; from the resolved team), and `create
 <team> --template NAME ...` (operator). Built-in templates: `<plugin>/templates`;
