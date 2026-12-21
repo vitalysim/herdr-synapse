@@ -5298,6 +5298,10 @@ class Daemon:
             # needs one above the cursor, and plan 9.2 gates these on the stable window only
             # (no done_hold, no interval). Every other gate, idle included, still applies.
             force = True
+            # A briefing inherits the seqs of the nudge it replaced (``_enqueue_briefing``), and only a
+            # nudge has its read seqs dropped each tick. Once the member read past them, gate 1 held the
+            # briefing as ``read_before_nudge`` forever and every later post was deferred behind it.
+            seqs = [s for s in seqs if s > cursor]
             if not seqs:
                 seqs = [cursor + 1]
         # Gate 1 sees the same target-active age the TTL check above uses (``config.gate.post_ttl_ms``).

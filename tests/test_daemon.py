@@ -1064,6 +1064,21 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(self.prompts(), [])
         self.assertNotIn("alpha-reviewer", self.d.teams["alpha"].pending)
 
+    def test_briefing_that_replaced_a_read_nudge_still_lands(self):
+        # Live 2026-12-20: a member compacted while a nudge was pending, the briefing inherited the
+        # nudge's seqs, the member read past them, and gate 1 held the briefing as read_before_nudge
+        # forever, deferring every later post behind it.
+        seq = post(self.ts, "alpha-reviewer")
+        self.d.tick()
+        team = self.d.teams["alpha"]
+        self.assertEqual(team.pending["alpha-reviewer"].kind, "nudge")
+        self.d._enqueue_briefing(team, team.member("alpha-reviewer"), self.d.now_ms())
+        self.assertEqual(team.pending["alpha-reviewer"].seqs, [seq])
+        store.Cursors(self.ts.team).advance("alpha-reviewer", seq, "term_r1", "cli")
+        self.run_ticks(14)
+        self.assertEqual(len(self.prompts()), 1, self.d.logged)
+        self.assertFalse(any("read_before_nudge" in line for line in self.d.logged), self.d.logged)
+
     def test_cursor_advance_after_landing_records_the_outcome(self):
         seq = post(self.ts, "alpha-reviewer")
         self.d.tick()
