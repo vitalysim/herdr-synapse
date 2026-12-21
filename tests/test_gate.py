@@ -337,6 +337,17 @@ class PromptLineTests(unittest.TestCase):
         self.assertEqual(prompt_line_text("› Ask Codex to do anything about the flaky test\n", "codex"), "Ask Codex to do anything about the flaky test")
         self.assertFalse(prompt_line_empty("› Ask Codex to do anything about the flaky test\n", "codex"))
 
+    def test_codex_composer_marker_wins_over_a_sent_message(self):
+        # Live 2026-12-17 (Codex 0.178): the composer is marked "»" and "›" stays on the user's earlier
+        # messages. Scanning for "›" alone read the last sent message as a draft and held every nudge.
+        screen = "› please review the plan\n\n• Reviewed.\n\n» Ask Codex to do anything\n  gpt-5.5 high · ~/work\n"
+        self.assertEqual(prompt_line_text(screen, "codex"), "")
+        self.assertTrue(prompt_line_empty(screen, "codex"))
+        self.assertEqual(prompt_line_text("› sent earlier\n\n»\n", "codex"), "")
+        self.assertEqual(prompt_line_text("› sent earlier\n\n» half typed\n", "codex"), "half typed")
+        self.assertTrue(gate.is_codex_prompt_line("»"))
+        self.assertFalse(gate.is_codex_prompt_line("»hi"))
+
     def test_generic_prompt_line(self):
         self.assertEqual(prompt_line_text("output\n$ ls -la\n", "gemini"), "ls -la")
         self.assertEqual(prompt_line_text("output\n> \n", "gemini"), "")
