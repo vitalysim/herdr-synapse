@@ -511,8 +511,16 @@ def is_horizontal_rule(line: str) -> bool:
     return suffix == "" or count >= 3
 
 
+#: Codex 0.178 marks the live composer with "»" and keeps "›" for the user's earlier messages in
+#: the transcript. Observed live 2026-12-17: scanning up for "›" alone skipped the empty composer
+#: ("» Ask Codex to do anything") and read the last sent message as a draft, so the gate held every
+#: nudge as ``draft_present``. Both markers are accepted; the scan runs bottom-up, so the composer wins.
+CODEX_PROMPT_MARKERS = ("›", "»")
+
+
 def is_codex_prompt_line(line: str) -> bool:
-    return line == "›" or line.startswith("› ") or (line.startswith("›") and _codex_empty_placeholder(line[1:]))
+    return any(line == m or line.startswith(m + " ") or (line.startswith(m) and _codex_empty_placeholder(line[1:]))
+               for m in CODEX_PROMPT_MARKERS)
 
 
 #: Placeholder text Codex 0.153 paints on an empty prompt line ("› Ask Codex to do anything"); it is
@@ -531,7 +539,7 @@ def _codex_empty_placeholder(text: str) -> bool:
 
 def codex_prompt_draft(line: str) -> str:
     """The draft on a Codex prompt line, ``""`` for the bare marker or a known placeholder."""
-    if line == "›":
+    if line in CODEX_PROMPT_MARKERS:
         return ""
     draft = line[1:].strip()
     return "" if _codex_empty_placeholder(draft) else draft
